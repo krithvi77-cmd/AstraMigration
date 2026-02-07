@@ -176,6 +176,74 @@ public class XmlLoader {
     }
 
     /**
+     * Loads table configuration used for rendering monitor tables in the UI.
+     *
+     * @param path Path to normalization-rules.xml
+     * @return Map of monitor type -> table configuration
+     */
+    public static Map<String, Map<String, Object>> loadTableConfig(String path) throws Exception {
+        Map<String, Map<String, Object>> tableConfig = new LinkedHashMap<>();
+        Document doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new File(path));
+        NodeList tableConfigs = doc.getElementsByTagName("table-config");
+        if (tableConfigs.getLength() == 0) {
+            return tableConfig;
+        }
+
+        Element tableConfigNode = (Element) tableConfigs.item(0);
+        NodeList monitorTypes = tableConfigNode.getElementsByTagName("monitor-type");
+
+        for (int i = 0; i < monitorTypes.getLength(); i++) {
+            Element typeNode = (Element) monitorTypes.item(i);
+            String typeName = typeNode.getAttribute("name");
+            if (typeName == null || typeName.trim().isEmpty()) {
+                continue;
+            }
+
+            Map<String, Object> config = new LinkedHashMap<>();
+            String displayName = typeNode.getAttribute("display-name");
+            if (displayName != null && !displayName.trim().isEmpty()) {
+                config.put("displayName", displayName.trim());
+            }
+
+            List<Map<String, Object>> columns = new ArrayList<>();
+            NodeList columnNodes = typeNode.getElementsByTagName("column");
+            for (int j = 0; j < columnNodes.getLength(); j++) {
+                Element columnNode = (Element) columnNodes.item(j);
+                String field = columnNode.getAttribute("field");
+                if (field == null || field.trim().isEmpty()) {
+                    continue;
+                }
+
+                Map<String, Object> column = new LinkedHashMap<>();
+                column.put("field", field.trim());
+
+                String label = columnNode.getAttribute("label");
+                if (label != null && !label.trim().isEmpty()) {
+                    column.put("label", label.trim());
+                }
+
+                String editable = columnNode.getAttribute("editable");
+                if (editable != null && !editable.trim().isEmpty()) {
+                    column.put("editable", Boolean.parseBoolean(editable.trim()));
+                }
+
+                String width = columnNode.getAttribute("width");
+                if (width != null && !width.trim().isEmpty()) {
+                    column.put("width", width.trim());
+                }
+
+                columns.add(column);
+            }
+
+            config.put("columns", columns);
+            tableConfig.put(typeName.trim().toUpperCase(), config);
+        }
+
+        System.out.println("DEBUG [XmlLoader]: Loaded table config for types: " + tableConfig.keySet());
+        return tableConfig;
+    }
+
+    /**
      * Gets all lookup endpoints defined in the mappings file.
      * 
      * @param path Path to site24x7-mappings.xml

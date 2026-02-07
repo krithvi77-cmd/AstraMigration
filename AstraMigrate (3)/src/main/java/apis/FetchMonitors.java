@@ -149,6 +149,7 @@ public class FetchMonitors extends HttpServlet {
             System.out.println("DEBUG [FetchMonitors]: MainEngine returned " + preparedMonitors.size() + " monitors");
 
             finalResponse.put("monitors", preparedMonitors);
+            finalResponse.put("table_config", framework.XmlLoader.loadTableConfig(normXml));
             response.getWriter().write(finalResponse.toString());
 
         } catch (Exception e) {
