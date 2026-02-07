@@ -1,0 +1,401 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    AstraMigrate Enterprise - Normalization Rules Configuration
+    ============================================================
+    Version: 2.0.0
+-->
+<normalization-rules>
+    
+    <!-- ==================== DATADOG VENDOR ==================== -->
+    <vendor name="datadog">
+        <api>https://api.{domain}/api/v1</api>
+        
+        <Credentials>
+            <key label="DD-API-Key" id="DD-API-KEY" />
+            <key label="DD-APPLICATION-Key" id="DD-APPLICATION-KEY" />
+            <key label="Datadog Site (e.g. us5.datadoghq.com)" id="domain" />
+        </Credentials>
+        
+        <monitors endpoint="/synthetics/tests" root-path="$.tests">
+            
+            <!-- HTTP REST API Monitors -->
+            <monitor-type vendor-type="api" sub-type="http" framework-type="REST_API">
+                <field>
+                    <normalized-name>monitor_name</normalized-name>
+                    <source-jsonpath>$.name</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>monitor_url</normalized-name>
+                    <source-jsonpath>$.config.request.url</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>method</normalized-name>
+                    <source-jsonpath>$.config.request.method</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>frequency_seconds</normalized-name>
+                    <source-jsonpath>$.options.tick_every</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>request_headers</normalized-name>
+                    <source-jsonpath>$.config.request.headers</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>request_body</normalized-name>
+                    <source-jsonpath>$.config.request.body</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>status</normalized-name>
+                    <source-jsonpath>$.status</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>tags</normalized-name>
+                    <source-jsonpath>$.tags</source-jsonpath>
+                </field>
+            </monitor-type>
+            
+            <!-- Browser Monitors - Maps to URL type -->
+            <monitor-type vendor-type="browser" sub-type="" framework-type="URL">
+                <field>
+                    <normalized-name>monitor_name</normalized-name>
+                    <source-jsonpath>$.name</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>monitor_url</normalized-name>
+                    <source-jsonpath>$.config.request.url</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>frequency_seconds</normalized-name>
+                    <source-jsonpath>$.options.tick_every</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>status</normalized-name>
+                    <source-jsonpath>$.status</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>tags</normalized-name>
+                    <source-jsonpath>$.tags</source-jsonpath>
+                </field>
+            </monitor-type>
+            
+            <!-- WebSocket Monitors -->
+            <monitor-type vendor-type="api" sub-type="websocket" framework-type="WEBSOCKET">
+                <field>
+                    <normalized-name>monitor_name</normalized-name>
+                    <source-jsonpath>$.name</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>websocket_url</normalized-name>
+                    <source-jsonpath>$.config.request.url</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>frequency_seconds</normalized-name>
+                    <source-jsonpath>$.options.tick_every</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>send_message</normalized-name>
+                    <source-jsonpath>$.config.request.message</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>status</normalized-name>
+                    <source-jsonpath>$.status</source-jsonpath>
+                </field>
+            </monitor-type>
+            
+            <!-- SSL/TLS Certificate Monitors -->
+            <monitor-type vendor-type="api" sub-type="ssl" framework-type="SSL_CERT">
+                <field>
+                    <normalized-name>monitor_name</normalized-name>
+                    <source-jsonpath>$.name</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>host</normalized-name>
+                    <source-jsonpath>$.config.request.host</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>port</normalized-name>
+                    <source-jsonpath>$.config.request.port</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>frequency_seconds</normalized-name>
+                    <source-jsonpath>$.options.tick_every</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>status</normalized-name>
+                    <source-jsonpath>$.status</source-jsonpath>
+                </field>
+            </monitor-type>
+            
+            <!-- DNS Monitors -->
+            <monitor-type vendor-type="api" sub-type="dns" framework-type="DNS">
+                <field>
+                    <normalized-name>monitor_name</normalized-name>
+                    <source-jsonpath>$.name</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>hostname</normalized-name>
+                    <source-jsonpath>$.config.request.host</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>dns_server</normalized-name>
+                    <source-jsonpath>$.config.request.dnsServer</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>frequency_seconds</normalized-name>
+                    <source-jsonpath>$.options.tick_every</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>status</normalized-name>
+                    <source-jsonpath>$.status</source-jsonpath>
+                </field>
+            </monitor-type>
+            
+            <!-- TCP Port Monitors -->
+            <monitor-type vendor-type="api" sub-type="tcp" framework-type="PORT">
+                <field>
+                    <normalized-name>monitor_name</normalized-name>
+                    <source-jsonpath>$.name</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>host</normalized-name>
+                    <source-jsonpath>$.config.request.host</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>port</normalized-name>
+                    <source-jsonpath>$.config.request.port</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>frequency_seconds</normalized-name>
+                    <source-jsonpath>$.options.tick_every</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>status</normalized-name>
+                    <source-jsonpath>$.status</source-jsonpath>
+                </field>
+            </monitor-type>
+            
+            <!-- ICMP Ping Monitors -->
+            <monitor-type vendor-type="api" sub-type="icmp" framework-type="PING">
+                <field>
+                    <normalized-name>monitor_name</normalized-name>
+                    <source-jsonpath>$.name</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>host</normalized-name>
+                    <source-jsonpath>$.config.request.host</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>frequency_seconds</normalized-name>
+                    <source-jsonpath>$.options.tick_every</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>status</normalized-name>
+                    <source-jsonpath>$.status</source-jsonpath>
+                </field>
+            </monitor-type>
+            
+            <!-- gRPC Monitors -->
+            <monitor-type vendor-type="api" sub-type="grpc" framework-type="REST_API">
+                <field>
+                    <normalized-name>monitor_name</normalized-name>
+                    <source-jsonpath>$.name</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>monitor_url</normalized-name>
+                    <source-jsonpath>$.config.request.host</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>frequency_seconds</normalized-name>
+                    <source-jsonpath>$.options.tick_every</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>status</normalized-name>
+                    <source-jsonpath>$.status</source-jsonpath>
+                </field>
+            </monitor-type>
+            
+            <!-- Multi-step API Monitors -->
+            <monitor-type vendor-type="api" sub-type="multi" framework-type="REST_API">
+                <field>
+                    <normalized-name>monitor_name</normalized-name>
+                    <source-jsonpath>$.name</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>monitor_url</normalized-name>
+                    <source-jsonpath>$.config.steps[0].request.url</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>method</normalized-name>
+                    <source-jsonpath>$.config.steps[0].request.method</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>frequency_seconds</normalized-name>
+                    <source-jsonpath>$.options.tick_every</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>status</normalized-name>
+                    <source-jsonpath>$.status</source-jsonpath>
+                </field>
+            </monitor-type>
+            
+        </monitors>
+    </vendor>
+    
+    <!-- ==================== NEWRELIC VENDOR ==================== -->
+    <vendor name="newrelic">
+        <api>https://{domain}/synthetics</api>
+        
+        <Credentials>
+            <key label="API-Key" id="Api-Key" />
+            <key label="NewRelic Site (e.g. synthetics.newrelic.com)" id="domain" />
+        </Credentials>
+        
+        <monitors endpoint="/api/v3/monitors" root-path="$.monitors">
+            
+            <!-- Simple Browser Monitors -->
+            <monitor-type vendor-type="BROWSER" sub-type="" framework-type="URL">
+                <field>
+                    <normalized-name>monitor_name</normalized-name>
+                    <source-jsonpath>$.name</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>monitor_url</normalized-name>
+                    <source-jsonpath>$.uri</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>frequency_minutes</normalized-name>
+                    <source-jsonpath>$.frequency</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>status</normalized-name>
+                    <source-jsonpath>$.status</source-jsonpath>
+                </field>
+            </monitor-type>
+            
+            <!-- Simple Ping Monitors -->
+            <monitor-type vendor-type="SIMPLE" sub-type="" framework-type="URL">
+                <field>
+                    <normalized-name>monitor_name</normalized-name>
+                    <source-jsonpath>$.name</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>monitor_url</normalized-name>
+                    <source-jsonpath>$.uri</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>frequency_minutes</normalized-name>
+                    <source-jsonpath>$.frequency</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>status</normalized-name>
+                    <source-jsonpath>$.status</source-jsonpath>
+                </field>
+            </monitor-type>
+            
+            <!-- Scripted Browser Monitors -->
+            <monitor-type vendor-type="SCRIPT_BROWSER" sub-type="" framework-type="URL">
+                <field>
+                    <normalized-name>monitor_name</normalized-name>
+                    <source-jsonpath>$.name</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>monitor_url</normalized-name>
+                    <source-jsonpath>$.uri</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>frequency_minutes</normalized-name>
+                    <source-jsonpath>$.frequency</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>status</normalized-name>
+                    <source-jsonpath>$.status</source-jsonpath>
+                </field>
+            </monitor-type>
+            
+            <!-- Scripted API Monitors -->
+            <monitor-type vendor-type="SCRIPT_API" sub-type="" framework-type="REST_API">
+                <field>
+                    <normalized-name>monitor_name</normalized-name>
+                    <source-jsonpath>$.name</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>monitor_url</normalized-name>
+                    <source-jsonpath>$.uri</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>frequency_minutes</normalized-name>
+                    <source-jsonpath>$.frequency</source-jsonpath>
+                </field>
+                <field>
+                    <normalized-name>status</normalized-name>
+                    <source-jsonpath>$.status</source-jsonpath>
+                </field>
+            </monitor-type>
+            
+        </monitors>
+    </vendor>
+    
+    <!-- ==================== TABLE DISPLAY CONFIGURATION ==================== -->
+    <table-config>
+        <monitor-type name="REST_API" display-name="REST API Monitors" >
+            <columns>
+                <column field="display_name" label="Monitor Name" editable="true" width="200px"/>
+                <column field="website" label="URL/Endpoint" editable="true" width="300px"/>
+                <column field="http_method" label="HTTP Method" editable="true" width="100px"/>
+                <column field="check_frequency" label="Interval (min)" editable="true" width="100px"/>
+            </columns>
+        </monitor-type>
+        
+        <monitor-type name="URL" display-name="URL/Website Monitors" >
+            <columns>
+                <column field="display_name" label="Monitor Name" editable="true" width="200px"/>
+                <column field="website" label="Website URL" editable="true" width="350px"/>
+                <column field="check_frequency" label="Interval (min)" editable="true" width="100px"/>
+            </columns>
+        </monitor-type>
+        
+        <monitor-type name="WEBSOCKET" display-name="WebSocket Monitors" >
+            <columns>
+                <column field="display_name" label="Monitor Name" editable="true" width="200px"/>
+                <column field="website" label="WebSocket URL" editable="true" width="350px"/>
+                <column field="check_frequency" label="Interval (min)" editable="true" width="100px"/>
+            </columns>
+        </monitor-type>
+        
+        <monitor-type name="SSL_CERT" display-name="SSL Certificate Monitors">
+            <columns>
+                <column field="display_name" label="Monitor Name" editable="true" width="200px"/>
+                <column field="website" label="Host" editable="true" width="250px"/>
+                <column field="port" label="Port" editable="true" width="80px"/>
+                <column field="check_frequency" label="Interval (min)" editable="true" width="100px"/>
+            </columns>
+        </monitor-type>
+        
+        <monitor-type name="DNS" display-name="DNS Monitors">
+            <columns>
+                <column field="display_name" label="Monitor Name" editable="true" width="200px"/>
+                <column field="domain_name" label="Domain" editable="true" width="250px"/>
+                <column field="dns_host" label="DNS Server" editable="true" width="150px"/>
+                <column field="check_frequency" label="Interval (min)" editable="true" width="100px"/>
+            </columns>
+        </monitor-type>
+        
+        <monitor-type name="PORT" display-name="Port/TCP Monitors" >
+            <columns>
+                <column field="display_name" label="Monitor Name" editable="true" width="200px"/>
+                <column field="host_name" label="Host" editable="true" width="250px"/>
+                <column field="port" label="Port" editable="true" width="80px"/>
+                <column field="check_frequency" label="Interval (min)" editable="true" width="100px"/>
+            </columns>
+        </monitor-type>
+        
+        <monitor-type name="PING" display-name="Ping/ICMP Monitors" >
+            <columns>
+                <column field="display_name" label="Monitor Name" editable="true" width="200px"/>
+                <column field="host_name" label="Host/IP" editable="true" width="250px"/>
+                <column field="check_frequency" label="Interval (min)" editable="true" width="100px"/>
+            </columns>
+        </monitor-type>
+    </table-config>
+    
+</normalization-rules>
