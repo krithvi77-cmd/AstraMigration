@@ -19,25 +19,7 @@ const AstraConfig = {
     BASE_URL: window.location.origin + window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/')),
     API_TIMEOUT: 30000,
     MAX_RETRIES: 3,
-    DEBUG_MODE: true,
-    
-    // Hidden fields that should not appear in tables
-    HIDDEN_FIELDS: [
-        'threshold_profile_id',
-        'user_group_ids', 
-        'location_profile_id',
-        'notification_profile_id',
-        '__idx',
-        '__originalIndex',
-        'type'
-    ],
-    
-    // Lookup fields that need dropdown selectors
-    LOOKUP_FIELDS: {
-        'location_profile_id': { dataKey: 'locations', labelField: 'profile_name', valueField: 'profile_id' },
-        'notification_profile_id': { dataKey: 'notifications', labelField: 'profile_name', valueField: 'profile_id' },
-        'user_group_ids': { dataKey: 'groups', labelField: 'display_name', valueField: 'user_group_id' }
-    }
+    DEBUG_MODE: true
 };
 
 // ============================================================================
@@ -49,7 +31,13 @@ class AstraState {
         this.selectedVendor = null;
         this.fetchedData = null;
         this.lookupData = {};
-        this.tableConfig = {};
+        this.tableConfig = {
+            types: {},
+            hiddenFields: [],
+            lookupFields: [],
+            groupField: null,
+            groupLabel: null
+        };
     }
     
     reset() {
@@ -173,21 +161,13 @@ const TableRenderer = {
             globalFilters.style.display = 'none';
         }
         
-        // Store lookup data for later use
-        state.lookupData = {
-            locations: data.locations || [],
-            notifications: data.notifications || [],
-            groups: data.groups || []
-        };
-
         // Load table configuration from XML-driven API response
-        state.tableConfig = data.table_config || data.tableConfig || {};
-        
-        Utils.log('debug', 'Lookup data loaded:', {
-            locations: state.lookupData.locations.length,
-            notifications: state.lookupData.notifications.length,
-            groups: state.lookupData.groups.length
-        });
+        state.tableConfig = this.normalizeTableConfig(data.table_config || data.tableConfig || {});
+
+        // Store lookup data for later use
+        state.lookupData = this.extractLookupData(data, state.tableConfig.lookupFields);
+
+        Utils.log('debug', 'Lookup data loaded:', Object.keys(state.lookupData));
         
         const monitors = data.monitors || [];
         if (monitors.length === 0) {
@@ -214,6 +194,41 @@ const TableRenderer = {
         
         // Attach event listeners
         this.attachTableEventListeners(wrapper);
+    },
+
+    normalizeTableConfig(rawConfig) {
+        const config = rawConfig || {};
+        const types = config.types || config.monitorTypes || config.typeConfigs || {};
+        const hiddenFields = Array.isArray(config.hiddenFields) ? config.hiddenFields : [];
+        const lookupFields = Array.isArray(config.lookupFields) ? config.lookupFields : [];
+        const groupField = config.groupField || null;
+        const groupLabel = config.groupLabel || null;
+
+        return {
+            types,
+            hiddenFields,
+            lookupFields,
+            groupField,
+            groupLabel
+        };
+    },
+
+    extractLookupData(data, lookupFields) {
+        const lookupData = {};
+        const keys = new Set();
+
+        (lookupFields || []).forEach(fieldConfig => {
+            if (fieldConfig && fieldConfig.dataKey) {
+                keys.add(fieldConfig.dataKey);
+            }
+        });
+
+        keys.forEach(key => {
+            const value = data[key];
+            lookupData[key] = Array.isArray(value) ? value : [];
+        });
+
+        return lookupData;
     },
     
     /**
@@ -254,8 +269,9 @@ const TableRenderer = {
      */
     groupMonitorsByType(monitors) {
         return monitors.reduce((groups, monitor, index) => {
-            // Get the type from the monitor - use 'type' field which contains Site24x7 type
-            const monitorType = (monitor.type || 'UNKNOWN').toUpperCase();
+            const groupField = state.tableConfig.groupField;
+            const groupValue = groupField && monitor[groupField] ? monitor[groupField] : 'UNKNOWN';
+            const monitorType = String(groupValue).toUpperCase();
             
             if (!groups[monitorType]) {
                 groups[monitorType] = [];
@@ -280,7 +296,7 @@ const TableRenderer = {
         section.dataset.monitorType = monitorType;
         
         // Get table configuration for this type
-        const config = state.tableConfig[monitorType] || this.generateDefaultConfig(monitorType, monitors);
+        const config = state.tableConfig.types[monitorType] || this.generateDefaultConfig(monitorType, monitors);
         
         Utils.log('debug', `Rendering table for ${monitorType} with config:`, config);
         
@@ -337,22 +353,13 @@ const TableRenderer = {
         const allKeys = new Set();
         monitors.forEach(m => {
             Object.keys(m).forEach(k => {
-                if (!AstraConfig.HIDDEN_FIELDS.includes(k)) {
+                if (!state.tableConfig.hiddenFields.includes(k)) {
                     allKeys.add(k);
                 }
             });
         });
         
-        // Prioritize important fields
-        const priorityFields = ['display_name', 'website', 'host_name', 'domain_name', 'http_method', 'check_frequency', 'port', 'timeout'];
-        const sortedKeys = [...allKeys].sort((a, b) => {
-            const aIdx = priorityFields.indexOf(a);
-            const bIdx = priorityFields.indexOf(b);
-            if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
-            if (aIdx !== -1) return -1;
-            if (bIdx !== -1) return 1;
-            return a.localeCompare(b);
-        });
+        const sortedKeys = [...allKeys].sort((a, b) => a.localeCompare(b));
         
         // Limit columns to prevent overcrowding
         const limitedKeys = sortedKeys.slice(0, 5);
@@ -376,18 +383,20 @@ const TableRenderer = {
         let html = '<thead><tr>';
         html += '<th class="checkbox-col"><input type="checkbox" class="table-select-all" checked title="Select all in this table"></th>';
         
-        // Add type column first
-        html += `<th class="type-col">Type</th>`;
+        // Add group column first
+        const groupLabel = state.tableConfig.groupLabel || state.tableConfig.groupField || 'Group';
+        html += `<th class="type-col">${Utils.escapeHtml(groupLabel)}</th>`;
         
         // Add configured columns
         columns.forEach(col => {
             html += `<th>${Utils.escapeHtml(col.label)}</th>`;
         });
         
-        // Add lookup columns (Location, Notification, Group)
-        html += '<th>Location Profile</th>';
-        html += '<th>Notification Profile</th>';
-        html += '<th>User Group</th>';
+        // Add lookup columns from XML configuration
+        state.tableConfig.lookupFields.forEach(fieldConfig => {
+            const label = fieldConfig.label || fieldConfig.field || 'Lookup';
+            html += `<th>${Utils.escapeHtml(label)}</th>`;
+        });
         html += '<th class="action-col">Actions</th>';
         html += '</tr></thead>';
         
@@ -402,7 +411,9 @@ const TableRenderer = {
         
         monitors.forEach((monitor, idx) => {
             const originalIndex = monitor.__originalIndex !== undefined ? monitor.__originalIndex : idx;
-            const monitorType = monitor.type || 'UNKNOWN';
+            const groupField = state.tableConfig.groupField;
+            const groupValue = groupField && monitor[groupField] ? monitor[groupField] : 'UNKNOWN';
+            const monitorType = String(groupValue);
             
             html += `<tr data-index="${originalIndex}" data-type="${monitorType}">`;
             
@@ -431,10 +442,11 @@ const TableRenderer = {
             });
             
             // Lookup dropdowns
-            html += this.buildLookupCell('location_profile_id', monitor.location_profile_id);
-            html += this.buildLookupCell('notification_profile_id', monitor.notification_profile_id);
-            html += this.buildLookupCell('user_group_ids', 
-                Array.isArray(monitor.user_group_ids) ? monitor.user_group_ids[0] : monitor.user_group_ids);
+            state.tableConfig.lookupFields.forEach(fieldConfig => {
+                const fieldName = fieldConfig.field;
+                const value = Array.isArray(monitor[fieldName]) ? monitor[fieldName][0] : monitor[fieldName];
+                html += this.buildLookupCell(fieldConfig, value);
+            });
             
             // Actions
             html += `<td class="action-col">
@@ -453,24 +465,27 @@ const TableRenderer = {
     /**
      * Builds lookup dropdown cell
      */
-    buildLookupCell(fieldName, currentValue) {
-        const lookupConfig = AstraConfig.LOOKUP_FIELDS[fieldName];
-        if (!lookupConfig) {
+    buildLookupCell(fieldConfig, currentValue) {
+        if (!fieldConfig) {
+            return '<td>-</td>';
+        }
+
+        if (!fieldConfig.dataKey || !fieldConfig.labelField || !fieldConfig.valueField) {
             return '<td>-</td>';
         }
         
-        const data = state.lookupData[lookupConfig.dataKey] || [];
+        const data = state.lookupData[fieldConfig.dataKey] || [];
         
         if (data.length === 0) {
             return `<td class="lookup-cell"><span class="no-data">No data</span></td>`;
         }
         
         let html = `<td class="lookup-cell">
-            <select class="row-lookup-cell table-select-custom" data-lookup="${lookupConfig.dataKey}" data-field="${fieldName}">`;
+            <select class="row-lookup-cell table-select-custom" data-lookup="${fieldConfig.dataKey}" data-field="${fieldConfig.field}">`;
         
         data.forEach(item => {
-            const value = item[lookupConfig.valueField];
-            const label = item[lookupConfig.labelField];
+            const value = item[fieldConfig.valueField];
+            const label = item[fieldConfig.labelField];
             const selected = String(value) === String(currentValue) ? 'selected' : '';
             html += `<option value="${Utils.escapeHtml(value)}" ${selected}>${Utils.escapeHtml(label)}</option>`;
         });
@@ -610,8 +625,8 @@ const TableRenderer = {
             existingModal.remove();
         }
         
-        const monitorName = monitor.display_name || monitor.name || 'Monitor Details';
-        const monitorType = monitor.type || 'UNKNOWN';
+        const monitorType = this.getGroupValue(monitor);
+        const monitorName = this.getPrimaryDisplayValue(monitor, monitorType) || 'Details';
         const typeClass = monitorType.toLowerCase().replace(/[^a-z0-9]/g, '_');
         
         // Build formatted details HTML
@@ -662,74 +677,61 @@ const TableRenderer = {
      * Builds formatted HTML for monitor details
      */
     buildFormattedDetails(monitor) {
-        // Group fields by category
-        const categories = {
-            'Basic Information': ['display_name', 'type', 'website', 'host_name', 'domain_name'],
-            'Connection Settings': ['http_method', 'port', 'use_ssl', 'timeout', 'response_type'],
-            'Monitoring Configuration': ['check_frequency', 'threshold_profile_id', 'location_profile_id'],
-            'Notifications': ['notification_profile_id', 'user_group_ids'],
-            'Authentication': ['auth_method', 'auth_user', 'credential_profile_id'],
-            'Advanced Settings': ['use_name_server', 'dns_host', 'search_keyword', 'match_case'],
-            'Other Properties': [] // Catch-all for remaining fields
-        };
-        
-        // Track which fields have been categorized
-        const categorizedFields = new Set();
-        Object.values(categories).forEach(fields => {
-            fields.forEach(f => categorizedFields.add(f));
-        });
-        
-        // Fields to always hide
-        const hiddenFields = ['__originalIndex', '__idx'];
-        
-        // Add remaining fields to "Other Properties"
-        Object.keys(monitor).forEach(key => {
-            if (!categorizedFields.has(key) && !hiddenFields.includes(key)) {
-                categories['Other Properties'].push(key);
-            }
-        });
-        
+        const hiddenFields = new Set(state.tableConfig.hiddenFields || []);
+        hiddenFields.add('__originalIndex');
+        hiddenFields.add('__idx');
+
+        const fields = Object.keys(monitor)
+            .filter(key => !hiddenFields.has(key))
+            .sort((a, b) => a.localeCompare(b));
+
         let html = '';
-        
-        Object.entries(categories).forEach(([categoryName, fields]) => {
-            // Filter to only fields that exist in this monitor
-            const existingFields = fields.filter(f => 
-                monitor[f] !== undefined && 
-                monitor[f] !== null && 
-                monitor[f] !== '' &&
-                !hiddenFields.includes(f)
-            );
-            
-            if (existingFields.length === 0) return;
-            
+
+        fields.forEach(field => {
+            const value = monitor[field];
+            const formattedValue = this.formatDetailValue(field, value);
+            const fieldLabel = Utils.formatFieldLabel(field);
+
             html += `
-                <div style="margin-bottom:20px;">
-                    <h4 style="margin:0 0 12px 0;padding-bottom:8px;border-bottom:2px solid #667eea;color:#333;font-size:14px;text-transform:uppercase;letter-spacing:0.5px;">${categoryName}</h4>
-                    <div style="display:grid;gap:8px;">
-            `;
-            
-            existingFields.forEach(field => {
-                const value = monitor[field];
-                const formattedValue = this.formatDetailValue(field, value);
-                const fieldLabel = Utils.formatFieldLabel(field);
-               
-                
-                html += `
-                    <div style="display:grid;grid-template-columns:24px 140px 1fr;align-items:start;padding:8px 12px;background:#f8f9fa;border-radius:6px;gap:8px;">
-                        
-                        <span style="font-weight:600;color:#555;font-size:13px;">${fieldLabel}</span>
-                        <span style="color:#333;font-size:13px;word-break:break-word;">${formattedValue}</span>
-                    </div>
-                `;
-            });
-            
-            html += `
-                    </div>
+                <div style="display:grid;grid-template-columns:24px 140px 1fr;align-items:start;padding:8px 12px;background:#f8f9fa;border-radius:6px;gap:8px;margin-bottom:8px;">
+                    <span style="font-weight:600;color:#555;font-size:13px;">${fieldLabel}</span>
+                    <span style="color:#333;font-size:13px;word-break:break-word;">${formattedValue}</span>
                 </div>
             `;
         });
-        
+
         return html;
+    },
+
+    getGroupValue(monitor) {
+        const groupField = state.tableConfig.groupField;
+        if (groupField && monitor[groupField] !== undefined && monitor[groupField] !== null) {
+            return String(monitor[groupField]);
+        }
+        return 'UNKNOWN';
+    },
+
+    getPrimaryDisplayValue(monitor, monitorType) {
+        const typeConfig = state.tableConfig.types[monitorType?.toUpperCase?.() || monitorType] || null;
+        const columns = typeConfig?.columns || [];
+
+        for (const column of columns) {
+            const value = monitor[column.field];
+            if (value !== undefined && value !== null && value !== '') {
+                return String(value);
+            }
+        }
+
+        const hiddenFields = new Set(state.tableConfig.hiddenFields || []);
+        hiddenFields.add('__originalIndex');
+        hiddenFields.add('__idx');
+
+        const fallbackKey = Object.keys(monitor).find(key => !hiddenFields.has(key));
+        if (fallbackKey) {
+            return String(monitor[fallbackKey]);
+        }
+
+        return '';
     },
     
     /**
@@ -765,43 +767,16 @@ const TableRenderer = {
             return `<a href="${Utils.escapeHtml(value)}" target="_blank" class="value-link">${Utils.escapeHtml(value)}</a>`;
         }
         
-        // Handle frequency values
-        if (field === 'check_frequency' && typeof value === 'number') {
-            return `<span class="value-number">${value} minutes</span>`;
-        }
-        
-        // Handle timeout values
-        if (field === 'timeout' && typeof value === 'number') {
-            return `<span class="value-number">${value} seconds</span>`;
-        }
-        
-        // Handle port
-        if (field === 'port' && typeof value === 'number') {
-            return `<span class="value-number">:${value}</span>`;
-        }
-        
         // Lookup resolution for IDs
-        if (field === 'location_profile_id' && state.lookupData.locations) {
-            const loc = state.lookupData.locations.find(l => String(l.profile_id) === String(value));
-            if (loc) {
-                return `<span class="value-resolved">${Utils.escapeHtml(loc.profile_name)}</span> <span class="value-id">(${value})</span>`;
-            }
-        }
-        
-        if (field === 'notification_profile_id' && state.lookupData.notifications) {
-            const notif = state.lookupData.notifications.find(n => String(n.profile_id) === String(value));
-            if (notif) {
-                return `<span class="value-resolved">${Utils.escapeHtml(notif.profile_name)}</span> <span class="value-id">(${value})</span>`;
-            }
-        }
-        
-        if (field === 'user_group_ids' && state.lookupData.groups) {
-            const groupIds = Array.isArray(value) ? value : [value];
-            const resolved = groupIds.map(gid => {
-                const grp = state.lookupData.groups.find(g => String(g.user_group_id) === String(gid));
-                return grp ? grp.display_name : gid;
+        const lookupConfig = state.tableConfig.lookupFields.find(cfg => cfg.field === field);
+        if (lookupConfig && lookupConfig.dataKey && lookupConfig.labelField && lookupConfig.valueField && state.lookupData[lookupConfig.dataKey]) {
+            const lookupValues = state.lookupData[lookupConfig.dataKey];
+            const valuesToResolve = Array.isArray(value) ? value : [value];
+            const resolved = valuesToResolve.map(rawValue => {
+                const match = lookupValues.find(item => String(item[lookupConfig.valueField]) === String(rawValue));
+                return match ? match[lookupConfig.labelField] : rawValue;
             });
-            return resolved.map(r => `<span class="value-tag">${Utils.escapeHtml(r)}</span>`).join(' ');
+            return resolved.map(res => `<span class="value-tag">${Utils.escapeHtml(res)}</span>`).join(' ');
         }
         
         // Default string display
@@ -847,10 +822,12 @@ const MigrationController = {
             row.querySelectorAll('.row-lookup-cell').forEach(select => {
                 const field = select.dataset.field;
                 const value = select.value;
-                
-                if (field === 'user_group_ids') {
+                if (!field) return;
+
+                const lookupConfig = state.tableConfig.lookupFields.find(cfg => cfg.field === field);
+                if (lookupConfig && lookupConfig.multi) {
                     monitor[field] = [value];
-                } else if (field) {
+                } else {
                     monitor[field] = value;
                 }
             });

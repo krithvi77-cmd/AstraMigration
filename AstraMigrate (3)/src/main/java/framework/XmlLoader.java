@@ -181,8 +181,8 @@ public class XmlLoader {
      * @param path Path to normalization-rules.xml
      * @return Map of monitor type -> table configuration
      */
-    public static Map<String, Map<String, Object>> loadTableConfig(String path) throws Exception {
-        Map<String, Map<String, Object>> tableConfig = new LinkedHashMap<>();
+    public static Map<String, Object> loadTableConfig(String path) throws Exception {
+        Map<String, Object> tableConfig = new LinkedHashMap<>();
         Document doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new File(path));
         NodeList tableConfigs = doc.getElementsByTagName("table-config");
         if (tableConfigs.getLength() == 0) {
@@ -190,6 +190,70 @@ public class XmlLoader {
         }
 
         Element tableConfigNode = (Element) tableConfigs.item(0);
+        Map<String, Map<String, Object>> typeConfigs = new LinkedHashMap<>();
+
+        NodeList groupFieldNodes = tableConfigNode.getElementsByTagName("group-field");
+        if (groupFieldNodes.getLength() > 0) {
+            Element groupFieldNode = (Element) groupFieldNodes.item(0);
+            String groupField = groupFieldNode.getAttribute("name");
+            if (groupField != null && !groupField.trim().isEmpty()) {
+                tableConfig.put("groupField", groupField.trim());
+            }
+            String groupLabel = groupFieldNode.getAttribute("label");
+            if (groupLabel != null && !groupLabel.trim().isEmpty()) {
+                tableConfig.put("groupLabel", groupLabel.trim());
+            }
+        }
+
+        List<String> hiddenFields = new ArrayList<>();
+        NodeList hiddenFieldsNodes = tableConfigNode.getElementsByTagName("hidden-fields");
+        if (hiddenFieldsNodes.getLength() > 0) {
+            Element hiddenFieldsNode = (Element) hiddenFieldsNodes.item(0);
+            NodeList fieldNodes = hiddenFieldsNode.getElementsByTagName("field");
+            for (int i = 0; i < fieldNodes.getLength(); i++) {
+                Element fieldNode = (Element) fieldNodes.item(i);
+                String fieldName = fieldNode.getAttribute("name");
+                if (fieldName != null && !fieldName.trim().isEmpty()) {
+                    hiddenFields.add(fieldName.trim());
+                }
+            }
+        }
+
+        List<Map<String, Object>> lookupFields = new ArrayList<>();
+        NodeList lookupFieldsNodes = tableConfigNode.getElementsByTagName("lookup-fields");
+        if (lookupFieldsNodes.getLength() > 0) {
+            Element lookupFieldsNode = (Element) lookupFieldsNodes.item(0);
+            NodeList lookupNodes = lookupFieldsNode.getElementsByTagName("lookup");
+            for (int i = 0; i < lookupNodes.getLength(); i++) {
+                Element lookupNode = (Element) lookupNodes.item(i);
+                String field = lookupNode.getAttribute("field");
+                String dataKey = lookupNode.getAttribute("data-key");
+                String labelField = lookupNode.getAttribute("label-field");
+                String valueField = lookupNode.getAttribute("value-field");
+                if (field == null || field.trim().isEmpty() || dataKey == null || dataKey.trim().isEmpty()) {
+                    continue;
+                }
+                Map<String, Object> lookup = new LinkedHashMap<>();
+                lookup.put("field", field.trim());
+                lookup.put("dataKey", dataKey.trim());
+                if (labelField != null && !labelField.trim().isEmpty()) {
+                    lookup.put("labelField", labelField.trim());
+                }
+                if (valueField != null && !valueField.trim().isEmpty()) {
+                    lookup.put("valueField", valueField.trim());
+                }
+                String label = lookupNode.getAttribute("label");
+                if (label != null && !label.trim().isEmpty()) {
+                    lookup.put("label", label.trim());
+                }
+                String multi = lookupNode.getAttribute("multi");
+                if (multi != null && !multi.trim().isEmpty()) {
+                    lookup.put("multi", Boolean.parseBoolean(multi.trim()));
+                }
+                lookupFields.add(lookup);
+            }
+        }
+
         NodeList monitorTypes = tableConfigNode.getElementsByTagName("monitor-type");
 
         for (int i = 0; i < monitorTypes.getLength(); i++) {
@@ -236,10 +300,18 @@ public class XmlLoader {
             }
 
             config.put("columns", columns);
-            tableConfig.put(typeName.trim().toUpperCase(), config);
+            typeConfigs.put(typeName.trim().toUpperCase(), config);
         }
 
-        System.out.println("DEBUG [XmlLoader]: Loaded table config for types: " + tableConfig.keySet());
+        if (!hiddenFields.isEmpty()) {
+            tableConfig.put("hiddenFields", hiddenFields);
+        }
+        if (!lookupFields.isEmpty()) {
+            tableConfig.put("lookupFields", lookupFields);
+        }
+        tableConfig.put("types", typeConfigs);
+
+        System.out.println("DEBUG [XmlLoader]: Loaded table config for types: " + typeConfigs.keySet());
         return tableConfig;
     }
 
