@@ -337,6 +337,21 @@
     
     <!-- ==================== TABLE DISPLAY CONFIGURATION ==================== -->
     <table-config>
+        <group-field name="type" label="Type"/>
+        <hidden-fields>
+            <field name="threshold_profile_id"/>
+            <field name="user_group_ids"/>
+            <field name="location_profile_id"/>
+            <field name="notification_profile_id"/>
+            <field name="__idx"/>
+            <field name="__originalIndex"/>
+            <field name="type"/>
+        </hidden-fields>
+        <lookup-fields>
+            <lookup field="location_profile_id" label="Location Profile" data-key="locations" label-field="profile_name" value-field="profile_id"/>
+            <lookup field="notification_profile_id" label="Notification Profile" data-key="notifications" label-field="profile_name" value-field="profile_id"/>
+            <lookup field="user_group_ids" label="User Group" data-key="groups" label-field="display_name" value-field="user_group_id" multi="true"/>
+        </lookup-fields>
         <monitor-type name="REST_API" display-name="REST API Monitors" >
             <columns>
                 <column field="display_name" label="Monitor Name" editable="true" width="200px"/>
