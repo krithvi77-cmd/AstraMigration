@@ -21,87 +21,6 @@ const AstraConfig = {
     MAX_RETRIES: 3,
     DEBUG_MODE: true,
     
-    // Table display configuration (fallback if XML not loaded)
-    TABLE_CONFIG: {
-        'REST_API': {
-            displayName: 'REST API Monitors',
-            
-            columns: [
-                { field: 'display_name', label: 'Monitor Name', editable: true },
-                { field: 'website', label: 'URL/Endpoint', editable: true },
-                { field: 'http_method', label: 'Method', editable: true },
-                { field: 'check_frequency', label: 'Interval (min)', editable: true }
-            ]
-        },
-        'RESTAPI': {
-            displayName: 'REST API Monitors',
-            
-            columns: [
-                { field: 'display_name', label: 'Monitor Name', editable: true },
-                { field: 'website', label: 'URL/Endpoint', editable: true },
-                { field: 'http_method', label: 'Method', editable: true },
-                { field: 'check_frequency', label: 'Interval (min)', editable: true }
-            ]
-        },
-        'URL': {
-            displayName: 'URL/Website Monitors',
-            
-            columns: [
-                { field: 'display_name', label: 'Monitor Name', editable: true },
-                { field: 'website', label: 'Website URL', editable: true },
-                { field: 'check_frequency', label: 'Interval (min)', editable: true }
-            ]
-        },
-        'WEBSOCKET': {
-            displayName: 'WebSocket Monitors',
-           
-            columns: [
-                { field: 'display_name', label: 'Monitor Name', editable: true },
-                { field: 'website', label: 'WebSocket URL', editable: true },
-                { field: 'check_frequency', label: 'Interval (min)', editable: true }
-            ]
-        },
-        'SSL_CERT': {
-            displayName: 'SSL Certificate Monitors',
-           
-            columns: [
-                { field: 'display_name', label: 'Monitor Name', editable: true },
-                { field: 'website', label: 'Host', editable: true },
-                { field: 'port', label: 'Port', editable: true },
-                { field: 'check_frequency', label: 'Interval (min)', editable: true }
-            ]
-        },
-        'DNS': {
-            displayName: 'DNS Monitors',
-            
-            columns: [
-                { field: 'display_name', label: 'Monitor Name', editable: true },
-                { field: 'domain_name', label: 'Domain', editable: true },
-                { field: 'dns_host', label: 'DNS Server', editable: true },
-                { field: 'check_frequency', label: 'Interval (min)', editable: true }
-            ]
-        },
-        'PORT': {
-            displayName: 'Port/TCP Monitors',
-            
-            columns: [
-                { field: 'display_name', label: 'Monitor Name', editable: true },
-                { field: 'host_name', label: 'Host', editable: true },
-                { field: 'port', label: 'Port', editable: true },
-                { field: 'check_frequency', label: 'Interval (min)', editable: true }
-            ]
-        },
-        'PING': {
-            displayName: 'Ping Monitors',
-           
-            columns: [
-                { field: 'display_name', label: 'Monitor Name', editable: true },
-                { field: 'host_name', label: 'Host/IP', editable: true },
-                { field: 'check_frequency', label: 'Interval (min)', editable: true }
-            ]
-        }
-    },
-    
     // Hidden fields that should not appear in tables
     HIDDEN_FIELDS: [
         'threshold_profile_id',
@@ -130,7 +49,7 @@ class AstraState {
         this.selectedVendor = null;
         this.fetchedData = null;
         this.lookupData = {};
-        this.tableConfig = { ...AstraConfig.TABLE_CONFIG };
+        this.tableConfig = {};
     }
     
     reset() {
@@ -260,6 +179,9 @@ const TableRenderer = {
             notifications: data.notifications || [],
             groups: data.groups || []
         };
+
+        // Load table configuration from XML-driven API response
+        state.tableConfig = data.table_config || data.tableConfig || {};
         
         Utils.log('debug', 'Lookup data loaded:', {
             locations: state.lookupData.locations.length,
